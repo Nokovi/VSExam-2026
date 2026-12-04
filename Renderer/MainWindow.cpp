@@ -338,9 +338,9 @@ void MainWindow::on_Input_Ball_Z_valueChanged(int arg1)
 void MainWindow::on_pushButton_clicked()
 {
     LOGH("Set ball coordinate");
-    Engine::getInstance()->mPlayer->mTransform->position.x = x;
-    Engine::getInstance()->mPlayer->mTransform->position.y = y;
-    Engine::getInstance()->mPlayer->mTransform->position.z = z;
+    Engine::getInstance()->mBall.BallPosition.x = x;
+    Engine::getInstance()->mBall.BallPosition.y = y;
+    Engine::getInstance()->mBall.BallPosition.z = z;
     Engine::getInstance()->mBall.bBallInAir = true;
 
     Engine::getInstance()->mBall.BallVelocity = {0.f, 0.f, 0.f};
