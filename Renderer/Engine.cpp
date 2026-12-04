@@ -128,8 +128,6 @@ void Engine::update()
     moveBall(mBall);
 
 
-    mRenderer->mMeshes[0]->PositionTrack(mPlayer->mTransform->position, mBall.BallPosition);
-
 
 
     //Apply ball position to object transform. Note that the first ball reuses the mPlayer variable from GEA.
