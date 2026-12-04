@@ -12,7 +12,7 @@ using namespace std;
 
 //variables
 
-int Num;
+int Num{ 0 };
 
 vector<double> X;
 vector<double> Y;

@@ -27,20 +27,6 @@ layout(push_constant) uniform PushConstants {
 
 
 
-vec3 randColor(int x){
-
-    float r = 0.f;
-    float g = 0.f;
-    float b = 0.f;
-
-
-    if(x % 4 == 1) r = 1;
-    if(x % 4 == 2) g = 1;
-    if(x % 4 == 3) b = 1;
-    if(x % 4 == 0) { b = 1;  r = 1;}
-
-    return vec3(r, g, b);
-}
 
 
 
@@ -69,5 +55,5 @@ void main()
     vec3 result = (ambient + diffuse + specular) * textureColor.rgb;
 
     // Output the final color (convert to vec4) = vec4(result, textureColor.a);
-    outColor = vec4(fragPosition.x / 100, fragPosition.y /100, fragPosition.z /100 ,0);
+    outColor = vec4(result, textureColor.a);
 }

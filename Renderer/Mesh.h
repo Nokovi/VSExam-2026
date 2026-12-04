@@ -36,6 +36,7 @@ public:
     VkDeviceMemory* vertexBufferMemoryPointer() { return &mVertexBufferMemory; }
 
     const std::vector<Vertex>& getVertices() const { return mVertices; }
+    const std::vector<uint32_t>& getIndices() const { return mIndices; }
 
     size_t getVertexCount() const { return mVertices.size(); }
     size_t getIndexCount() const { return mIndices.size(); }
@@ -55,6 +56,26 @@ public:
 
     void makeTriangle_Custom();
     void QuadraticBSpline();
+
+    //Assignment-specific:
+
+    //Triangulation distance between points. Do not set to below 3 because it will become very slow.
+    float mTriangulationScale = 8.f;
+
+    //Size of triangulated area. Used to calculate height at points.
+    float mSizeX{0.f};
+    float mSizeY{0.f};
+
+    //Vertex count. Useful to have.
+    int mVertsX{0};
+    int mVertsY{0};
+
+
+    float mXMin;
+    float mYMin;
+
+    glm::vec3 NormalAtPoint(const glm::vec2 &point);
+
 protected:
     // Initialize Vulkan handles to VK_NULL_HANDLE to avoid destroying uninitialized values
     VkBuffer mVertexBuffer{ VK_NULL_HANDLE };
@@ -64,6 +85,7 @@ protected:
 
     std::vector<Vertex> mVertices;  // Holds the vertex data for the mesh
     std::vector<uint32_t> mIndices; // Holds the index data for the mesh (if any).
+
 
     std::string mFileName;
 

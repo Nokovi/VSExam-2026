@@ -30,7 +30,7 @@ public:
 
     void handleInput();
 
-    float mCameraSpeed{0.02f};
+    float mCameraSpeed{0.1f};
     float mCameraRotateSpeed{ -0.1f };
     int mMouseXlast{0}; //for mouse rotate input
     int mMouseYlast{0};
@@ -47,6 +47,14 @@ private slots:
 
     void on_actionRender_Lines_toggled(bool arg);
 
+    void on_Input_Ball_X_valueChanged(int arg1);
+
+    void on_Input_Ball_Y_valueChanged(int arg1);
+
+    void on_Input_Ball_Z_valueChanged(int arg1);
+
+    void on_pushButton_clicked();
+
 private:
     Ui::MainWindow *ui{nullptr};
 
@@ -61,5 +69,12 @@ private:
     //so needs to have access to this class
     friend class Logger;
     bool globalmousereset = false;
+
+    //Store for input values to make them persistent on ball value changed..
+    int x = 0;
+    int y = 0;
+    int z = 0;
+
+
 };
 #endif // MAINWINDOW_H

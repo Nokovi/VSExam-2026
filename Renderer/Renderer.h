@@ -4,9 +4,11 @@
 #include "Logger.h"
 #include "Utilities.h"
 #include <QWindow>
+#include "Mesh.h"
 #include <vulkan/vulkan_core.h>
 #include <vector>
 #include <glm/glm.hpp>
+
 
 //Forward declarations
 struct SwapChainSupportDetails;
@@ -31,6 +33,9 @@ public:
     Camera* camera() { return mCamera; };
 
     void update();
+
+
+    Mesh* mSurface;
 
 protected:
     // Qt event handlers - called when requestUpdate(); is called

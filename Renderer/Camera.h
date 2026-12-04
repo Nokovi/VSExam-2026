@@ -15,7 +15,7 @@ public:
     void update();
 
     // Initial values - will quicly be overwritten
-    glm::vec3 mPosition {35.0f, 15.0f, 25.0f};
+    glm::vec3 mPosition {350.0f, 150.0f, 250.0f};
     glm::vec3 mForward {0, 0, -1};      // Forward vector local to the camera
     glm::vec3 mRight {1, 0, 0};         // Right vector local to the camera
     glm::vec3 mUp {0, 1, 0};            // Using +Y up

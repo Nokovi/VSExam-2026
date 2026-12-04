@@ -35,12 +35,30 @@ public:
 
     GameObject* mPlayer{ nullptr };
 
+    GameObject* mBall2_GameObject{ nullptr };
+
+    GameObject* BallTracker{ nullptr };
+
     std::vector<GameObject*> mCollectibles;
     uint8_t collected_items = 0;
 
     GameObject* Enemy;
 
+    struct ball{
+        ball(){};
+        bool bBallInAir = true;
 
+        float BallRadius = 1.f;
+        float BallMass = 1.f;
+        glm::vec3 BallVelocity{0.f,0.f,0.f};
+
+        glm::vec3 LastNormal = {0.f, 0.f, 0.f};
+        glm::vec3 BallPosition = {80.f, 20.f, 80.f};
+    }
+    mBall = ball();
+    ball mBall2 = ball();
+
+    void moveBall(ball&);
 private:
     Engine();
     ~Engine() = default;

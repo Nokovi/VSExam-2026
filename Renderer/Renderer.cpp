@@ -94,30 +94,12 @@ void Renderer::initVulkan()
     createTextureImageView(mTextures[0]);
     createTextureDescriptor(mTextures[0]);
 
-    mTextures.push_back(new Texture("hund.bmp"));
+    mTextures.push_back(new Texture("texture.png"));
     createTextureImage(mTextures[1]);
     createTextureImageView(mTextures[1]);
     createTextureDescriptor(mTextures[1]);
 
-    mTextures.push_back(new Texture("orange.jpg"));
-    createTextureImage(mTextures[2]);
-    createTextureImageView(mTextures[2]);
-    createTextureDescriptor(mTextures[2]);
 
-    mTextures.push_back(new Texture("charac.png"));
-    createTextureImage(mTextures[3]);
-    createTextureImageView(mTextures[3]);
-    createTextureDescriptor(mTextures[3]);
-
-    mTextures.push_back(new Texture("grass.jpg"));
-    createTextureImage(mTextures[4]);
-    createTextureImageView(mTextures[4]);
-    createTextureDescriptor(mTextures[4]);
-
-    mTextures.push_back(new Texture("cracks.jpg"));
-    createTextureImage(mTextures[5]);
-    createTextureImageView(mTextures[5]);
-    createTextureDescriptor(mTextures[5]);
 
     createDescriptorSets();
     createCommandBuffers();
@@ -137,8 +119,11 @@ void Renderer::initVulkan()
     mMeshes.push_back(new Mesh(this, Mesh::MeshType::OBJ, "terrible.obj")); // gem (4)
     mMeshes.push_back(new Mesh(this, Mesh::MeshType::OBJ, "charac.obj")); // player (5)
 
+    mSurface = new Mesh(this, Mesh::MeshType::VertexData, "filler.txt");
 
-    //mMeshes.push_back(new Mesh(this, Mesh::MeshType::VertexData, "filler.txt"));
+    mMeshes.push_back(mSurface);
+
+
 
     mMeshes.push_back(new Mesh(this, Mesh::MeshType::TCustom, "filler"));
 
@@ -146,10 +131,10 @@ void Renderer::initVulkan()
     // hacky way to add game objects
     // should be done more cleanly from the Engine class
     GameObject* temp = new GameObject();
-    temp->mTransform = new Transform{glm::vec3(10.f, 20.0f, 10.f)};
-    temp->mTransform->scale = glm::vec3(1.f, 1.f, 1.f);
+    temp->mTransform = new Transform{glm::vec3(5.f, 10.0f, 5.f)};
+    temp->mTransform->scale = glm::vec3(2.f, 2.f, 2.f);
     temp->mMesh = 1; //not Monkey anymore
-    temp->mTexture = 3;
+    temp->mTexture = 0;
     temp->mCollider = new Collider(0.2f, temp);// A collider for our player
     mGameObjects.push_back(temp);
     mEngine->mPlayer = mGameObjects.back(); //This is our ball now!
@@ -158,12 +143,17 @@ void Renderer::initVulkan()
     temp = new GameObject();
     temp->mTransform = new Transform{ glm::vec3(0.0f, 0.0f, 0.f) };
     temp->mTransform->scale = glm::vec3(1.f, 1.f, 1.f);
-    temp->mMesh = 0; //Terrain is 6 when active
-    temp->mTexture = 5;
+    temp->mMesh = 6;//Terrain is 6 when active
+    temp->mTexture = 1;
     mGameObjects.push_back(temp);
     //mEngine->mTerrain = (Terrain*)temp;
 
-
+    temp = new GameObject();
+    temp->mTransform = new Transform{ glm::vec3(0.0f, 0.0f, 0.f) };
+    temp->mTransform->scale = glm::vec3(1.f, 1.f, 1.f);
+    temp->mMesh = 0;//Basic.
+    temp->mTexture = 1;
+    mGameObjects.push_back(temp);
 
 
     /*for(int i = 0; i < 20; i++){
@@ -180,6 +170,14 @@ void Renderer::initVulkan()
         mEngine->mCollectibles.push_back(mGameObjects.back());
     }'*/
 
+    temp = new GameObject();
+    temp->mTransform = new Transform{glm::vec3(80.f, 20.0f, 80.f)};
+    temp->mTransform->scale = glm::vec3(2.f, 2.f, 2.f);
+    temp->mMesh = 1; //not Monkey anymore
+    temp->mTexture = 0;
+    temp->mCollider = new Collider(0.2f, temp);// A second ball
+    mGameObjects.push_back(temp);
+    mEngine->mBall2_GameObject = mGameObjects.back(); //This is our ball now!
 
 
     //Enemy.
@@ -199,7 +197,7 @@ void Renderer::initVulkan()
     mCamera = new Camera();
     // mLight = new Light(); not used yet, variables hard coded in ubo/pushconstants
 
-
+    mEngine->loadScene();
 
 }
 
@@ -1612,7 +1610,7 @@ void Renderer::updateUniformBuffer(uint32_t currentImage)
     ubo.proj = glm::perspective(glm::radians(45.0f), swapChainExtent.width / (float) swapChainExtent.height, 0.1f, 5000.0f);
     ubo.proj[1][1] *= -1;
     ubo.cameraPosition = glm::vec4(mCamera->mPosition, 0.f);
-    ubo.lightPosition = glm::vec4(10.f, 10.f, 10.f, 0.f);
+    ubo.lightPosition = glm::vec4(20.f, 50.f, 20.f, 0.f);
 
     memcpy(uniformBuffersMapped[currentImage], &ubo, sizeof(ubo));
 }

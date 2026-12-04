@@ -106,6 +106,16 @@ void MainWindow::keyPressEvent(QKeyEvent* event)
         mInput.Q = true;
     if(event->key() == Qt::Key_E)
         mInput.E = true;
+
+
+    if(event->key() == Qt::Key_Up)
+        mInput.UP = true;
+    if(event->key() == Qt::Key_Down)
+        mInput.DOWN = true;
+    if(event->key() == Qt::Key_Left)
+        mInput.LEFT = true;
+    if(event->key() == Qt::Key_Right)
+        mInput.RIGHT = true;
 }
 
 void MainWindow::keyReleaseEvent(QKeyEvent *event)
@@ -123,6 +133,16 @@ void MainWindow::keyReleaseEvent(QKeyEvent *event)
         mInput.Q = false;
     if(event->key() == Qt::Key_E)
         mInput.E = false;
+
+
+    if(event->key() == Qt::Key_Up)
+        mInput.UP = false;
+    if(event->key() == Qt::Key_Down)
+        mInput.DOWN = false;
+    if(event->key() == Qt::Key_Left)
+        mInput.LEFT = false;
+    if(event->key() == Qt::Key_Right)
+        mInput.RIGHT = false;
 }
 
 void MainWindow::mousePressEvent(QMouseEvent *event)
@@ -206,7 +226,6 @@ void MainWindow::handleInput()
 
     if (mInput.W){
             mCamera->mCameraMovement.z += mCameraSpeed; //forward
-        LOGH("W pressed.");
     }
         if (mInput.S)
             mCamera->mCameraMovement.z -= mCameraSpeed; //backward
@@ -220,6 +239,24 @@ void MainWindow::handleInput()
         if (mInput.E){
             mCamera->mCameraMovement.y += mCameraSpeed; //up
         }
+
+
+        if(mInput.UP){
+            mCamera->mPitch += 0.2;
+        }
+
+        if(mInput.DOWN){
+            mCamera->mPitch -= 0.2;
+        }
+
+        if(mInput.LEFT){
+            mCamera->mYaw += 0.2;
+        }
+
+        if(mInput.RIGHT){
+            mCamera->mYaw -= 0.2;
+        }
+
 
     mCamera->update();
     statusBar()->showMessage(QString("Camera position ") + "x: " + QString::number(mCamera->mPosition.x) + ", " +
@@ -276,5 +313,37 @@ void MainWindow::on_actionLog_to_File_toggled(bool arg)
 void MainWindow::on_actionRender_Lines_toggled(bool arg)
 {
     mVulkanWindow->mRenderLines = arg;
+}
+
+
+void MainWindow::on_Input_Ball_X_valueChanged(int arg1)
+{
+    x = arg1;
+
+}
+
+
+void MainWindow::on_Input_Ball_Y_valueChanged(int arg1)
+{
+    y = arg1;
+}
+
+
+void MainWindow::on_Input_Ball_Z_valueChanged(int arg1)
+{
+    z = arg1;
+}
+
+
+void MainWindow::on_pushButton_clicked()
+{
+    LOGH("Set ball coordinate");
+    Engine::getInstance()->mPlayer->mTransform->position.x = x;
+    Engine::getInstance()->mPlayer->mTransform->position.y = y;
+    Engine::getInstance()->mPlayer->mTransform->position.z = z;
+    Engine::getInstance()->mBall.bBallInAir = true;
+
+    Engine::getInstance()->mBall.BallVelocity = {0.f, 0.f, 0.f};
+
 }
 

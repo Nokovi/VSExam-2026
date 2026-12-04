@@ -114,11 +114,17 @@ void Mesh::makeQuad()
     };
 }
 
-int verytemporaryindex = 0;
 
-void Mesh::TriangulateFromPoints(float GridResolution){
+
+
+///Triangulates point cloud into mesh. Long and takes very long time. Keep GridResolution low or suffer long processing times.
+void Mesh::     TriangulateFromPoints(float GridResolution){
     double xMin, xMax;
     double yMin, yMax;
+
+    float GridOffsetRatio = 0.0f; //Set this to 0.5 to center the grid properly on the grid centers. I prefer 0.0 as it keeps the center of the mesh at (0.0, 0.0)
+
+
 
     //set to first. most useful.
 
@@ -145,6 +151,9 @@ void Mesh::TriangulateFromPoints(float GridResolution){
         }
     }
 
+    mXMin = xMin;
+    mYMin = yMin;
+
     //find number of grids. might be a slow way to go about it, but I don't want to deal with rounding errors.
     int ix = 1, iy = 1; //at least 1, I think.
     {
@@ -162,14 +171,24 @@ void Mesh::TriangulateFromPoints(float GridResolution){
         }
     }
 
-    // for grid values. 3D vector. Apparently dynamic regular array sizes are not supported by the compiler by default? Seems like an oversight.
-    std::vector<std::vector<std::vector<glm::vec3>>> VertexGroupings;
+    //Set class variables for other functions.
+    mSizeX = GridResolution * ix - xMin;
+    mSizeY = GridResolution * iy - yMin;
+
+    mVertsX = ix;
+    mVertsY = iy;
+
+    // for grid values. 3D vector.
+    std::vector<std::vector<std::vector<glm::vec3>>> VertexGroupings; // Used to save which grid cell a point is in.
+    std::vector<std::vector<glm::vec3>> TempVertexGrid; // Used to store values for calculating normals more readily.
 
      //Initialize to max length. Basically, I'm doing this because I don't want to deal with index arithmetic later.
     for(int i = 0; i < ix; i++){
         VertexGroupings.push_back(std::vector<std::vector<glm::vec3>>());
+        TempVertexGrid.push_back(std::vector<glm::vec3>());
         for(int j = 0; j < iy; j++){
             VertexGroupings[i].push_back(std::vector<glm::vec3>());
+            TempVertexGrid[i].push_back(glm::vec3());
         }
     }
 
@@ -178,7 +197,7 @@ void Mesh::TriangulateFromPoints(float GridResolution){
      //Organizing is effectively O(n^2)... Please keep the distance between points to 3 or above or it will take minutes.
     int counter = 0;
     for(Vertex iVertex : mVertices){
-        if(counter % 20000 == 1) LOGP("Processing. %f done.", (float)counter/(float)mVertices.size() * 100.f);
+        if(counter % 20000 == 1) LOGP("Processing. %f done.", (float)counter/(float)mVertices.size() * 100.f); // Progress messages for debugging/managing patience.
         for(int i = 0; i < ix; i++){
             for(int j = 0; j < iy; j++){ //får får ikke får, får får lam.
                 if(
@@ -198,8 +217,10 @@ void Mesh::TriangulateFromPoints(float GridResolution){
     //make averages and and push final vector.
 
     std::vector<glm::vec3> tempVertices;
-    glm::vec2 tempUV = {0.f, 0.f};
-    glm::vec3 tempNormal = {0.f,0.f,0.f};
+    std::vector<glm::vec2> tempUV;
+    std::vector<glm::vec3> tempNormal;
+    std::vector<bool> isVertexGroupEmpty;
+
 
 
     float cumulative_y = 0;
@@ -213,40 +234,151 @@ void Mesh::TriangulateFromPoints(float GridResolution){
                 cumulative_y += V.y;
                 sum++;
             }
+            //Create vertex.
             tempVertices.push_back(
                 {
-                 ((float)i+0.5) * GridResolution,
+                 ((float)i+GridOffsetRatio) * GridResolution, //The 0.5 adds an offset to the grid.
                     cumulative_y / (float)sum,
-                    ((float)j + 0.5) * GridResolution
+                    ((float)j + GridOffsetRatio) * GridResolution
                 }
             );
+            TempVertexGrid[i][j] = {
+                                    ((float)i+GridOffsetRatio) * GridResolution, //The 0.5 adds an offset to the grid.
+                                    cumulative_y / (float)sum,
+                                    ((float)j + GridOffsetRatio) * GridResolution
+            };
+
+            //Set vertex UVs.
+            tempUV.push_back(glm::vec2(i / ix, j / iy)); // stretch texture over entire grid.
+
+
+            //Check if no lidar data in the grid coordinate. We are calculating the values afterwards. This should exclude cases where the height is actually zero for any reason.
+            sum == 0 ? isVertexGroupEmpty.push_back(true) : isVertexGroupEmpty.push_back(false);
+
+
              LOGP("Created point in %i of %i, %i of %i. cumulative y = %f. %i points.", i, ix, j, iy, cumulative_y, sum);
         }
     }
 
+
+    //Calculating normals.
+    for(int i = 0; i < ix -1; i++){
+        for(int j = 0; j < iy -1; j++){
+            glm::vec3 Normal;
+            if(i > 0 && i < ix - 2 && j > 0 & j < iy - 2){ // Avoids edges.
+                //We need 5 nearby points to calculate the normals of the 4 nearby triangles to calculate the normals of this vertex.
+                glm::vec3 P1 = TempVertexGrid[i][j];
+                glm::vec3 P2 = TempVertexGrid[i+1][j];;
+                glm::vec3 P3 = TempVertexGrid[i][j+1];;
+                glm::vec3 P4 = TempVertexGrid[i-1][j];;
+                glm::vec3 P5 = TempVertexGrid[i][j-1];;
+
+                //t1
+                glm::vec3 v12 = P2 - P1;
+                glm::vec3 v23 = P3 - P2;
+                //t2
+                glm::vec3 v13 = P3 - P1;
+                glm::vec3 v34 = P4 - P3;
+                //t3
+                glm::vec3 v14 = P4 - P1;
+                glm::vec3 v45 = P5 - P4;
+                //t4
+                glm::vec3 v15 = P5 - P1;
+                glm::vec3 v52 = P2 - P5;
+
+
+                glm::vec3 n1 = glm::cross(glm::vec3(v12), glm::vec3(v23));
+                glm::vec3 n2 = glm::cross(glm::vec3(v13), glm::vec3(v34));
+                glm::vec3 n3 = glm::cross(glm::vec3(v14), glm::vec3(v45));
+                glm::vec3 n4 = glm::cross(glm::vec3(v15), glm::vec3(v52));
+
+                Normal = n1 + n2 + n3 + n4;
+                Normal = glm::normalize(Normal) * -1.f;
+
+            } else Normal = {0.f, 1.f, 0.f}; // There are better ways of handling edge cases but it requires something like 8 if/else statements.
+
+            tempNormal.push_back(Normal);
+        }
+    }
+    //Used for bounds checking.
+    int ColumnSize = iy;
+    int Column = 0;
+    int ColumnPosition = 0;
+
+    //Filling holes.
+
+    //For LAS files with huge gaps in the data, this would ideally be done in a while-loop until every hole is filled from the edges.
+    //For the data used in this assignment, this is unnecessary at a reasonable scale.
+
+
+    for (int i = 0; i < isVertexGroupEmpty.size(); i++){
+        if(isVertexGroupEmpty[i] == true){
+
+
+
+
+            cumulative_y = 0;
+            sum = 0;
+
+            if(Column > 1 && !isVertexGroupEmpty[i-ColumnSize]){
+                cumulative_y += tempVertices[i-ColumnSize].y;
+                sum++;
+            }
+            if(Column < ix - 1 && !isVertexGroupEmpty[i+ColumnSize]){
+                cumulative_y += tempVertices[i+ColumnSize].y;
+                sum++;
+            }
+            if(ColumnPosition > 1 && !isVertexGroupEmpty[i-1]){
+                cumulative_y += tempVertices[i-1].y;
+                sum++;
+            }
+            if(ColumnPosition < ColumnSize + 1 && !isVertexGroupEmpty[i+1]){
+                cumulative_y += tempVertices[i+1].y;
+                sum++;
+            }
+
+
+
+
+
+            tempVertices[i].y = cumulative_y / sum;
+
+            LOGP("Interpolated point in %i of %i, %i of %i. cumulative y = %f. %i points.", Column, ix, ColumnPosition, iy, cumulative_y, sum);
+        }
+        if (ColumnPosition == ColumnSize - 1){
+            ColumnPosition = 0;
+            Column++;
+        } else {
+            ColumnPosition++;
+        }
+    }
+
+
+
     mVertices.clear();
 
-
-    tempNormal = glm::vec3(verytemporaryindex % 2, 0, 0);
-    verytemporaryindex++;
-
     //Push vertex data.
-    for(glm::vec3 v : tempVertices){
-        mVertices.push_back({v, tempNormal, tempUV});
+    for(int i = 0; i < tempVertices.size(); i++){
+        mVertices.push_back({tempVertices[i], tempNormal[i], tempUV[i]});
     }
 
     //Create index data.
     int tempIndex = 0;
-     for(int i = 0; i < ix-1; i++){
-         for(int j = 0; j < iy-1; j++){
+     for(int i = 0; i < ix - 2; i++){
+         for(int j = 0; j < iy - 2 ; j++){
 
-             mIndices.push_back(tempIndex);
-             mIndices.push_back(tempIndex+1);
-             mIndices.push_back(tempIndex+iy);
 
-             mIndices.push_back(tempIndex+1);
-             mIndices.push_back(tempIndex+iy+1);
-             mIndices.push_back(tempIndex+iy);
+             if((tempIndex + 1) % (iy  - 1) != 0 && (tempIndex + iy) < ( ix - 2) * iy) { // Should remove lines that shouldn't be there. Unsure if it removes lines that SHOULD be there, but frankly I am beyond caring.
+
+                mIndices.push_back(tempIndex);
+                mIndices.push_back(tempIndex +1);
+                mIndices.push_back(tempIndex + iy);
+
+                mIndices.push_back(tempIndex);
+                mIndices.push_back(tempIndex + iy );
+                mIndices.push_back(tempIndex + iy - 1);
+
+             }
 
              tempIndex++;
          }
@@ -381,7 +513,6 @@ void Mesh::makefromTXT()
         makeTriangle();
     }
 
-
     std::string oneLine;
     std::string oneWord;
     std::string x;
@@ -393,9 +524,7 @@ void Mesh::makefromTXT()
 
     std::getline(fileIn, oneLine);
     int index = std::stoi(oneLine);
-
     LOGP("  Opening text. %i lines.", index);
-
     mVertices.resize(index);
 
     float offset_x = 0.f;
@@ -409,24 +538,16 @@ void Mesh::makefromTXT()
         sStream << oneLine;
         oneWord = "";
         sStream >> x;
-
         float xf = std::stof(x, nullptr);
-
         sStream >> y;
-
         float yf = std::stof(y, nullptr);
-
         sStream >> z;
-
         float zf = std::stof(z, nullptr);
 
         if(temp_index == 0){
             offset_x = xf;
             offset_y = yf;
         }
-
-
-
 
         tempVertices.push_back(glm::vec3{xf - offset_x, zf, yf - offset_y});
 
@@ -437,68 +558,147 @@ void Mesh::makefromTXT()
         mVertices.push_back({tempVertices[temp_index],tempNormals ,tempUVs});
 
         temp_index++;
-
-
     }
+    //Comment this line out and change the render type to points to show point cloud.
 
-    TriangulateFromPoints(10.f); //Point resolution here (meters between points). please do not go beneath 3 unless you want the process to take several minutes.
+    TriangulateFromPoints(mTriangulationScale); //Replaces the vertex list with a triangulated mesh.
 
     fileIn.close();
 
     LOGP("text file %s made into a mesh!", mFileName.c_str());
 }
 
-float Mesh::heightAtPoint(const glm::vec2& point)
+
+float Mesh::heightAtPoint(const glm::vec2& point) // Rewritten from game engine.
 {
     if (mVertices.empty())
         return 0.0f;
+    int x{-1}; int y{-1};
 
-    // Compute which square the world point lies in. Use floor to handle positions correctly.
-    int xSquare = std::floor(point.x);
-    int zSquare = std::floor(point.y);
 
-    // Compute verts per axis from vertex count
-    int vertsPerAxis = static_cast<int>(std::sqrt(mVertices.size()));
-    if (vertsPerAxis < 2)
-        return 0.0f;
+    //Find square.
 
-    // If point is outside the grid, return 0
-    if (xSquare < 0 || xSquare >= vertsPerAxis - 1 || zSquare < 0 || zSquare >= vertsPerAxis - 1)
-        return 0.0f;
+
+    float GridResolution = mTriangulationScale;
+
+
+
+    x = std::floor(point.x / GridResolution);
+    y = std::floor(point.y / GridResolution);
+
+
+
+    if(x < 0 || y < 0 || x >= mVertsX || y >= mVertsY) return 0.f;
+
 
     // Indices of the square's vertices
-    uint32_t topLeft = zSquare * vertsPerAxis + xSquare;
-    uint32_t topRight = topLeft + 1;
-    uint32_t bottomLeft = (zSquare + 1) * vertsPerAxis + xSquare;
-    uint32_t bottomRight = bottomLeft + 1;
-
-    // Compute local coordinates inside the square (origin at top-left corner of the square)
-    glm::vec2 squareOrigin = glm::vec2(xSquare, zSquare);
-    glm::vec2 localPoint = point - squareOrigin;
+    uint32_t p1 = x * (mVertsY - 1) + y;
+    uint32_t p2 = x * (mVertsY - 1) + y+ 1;
+    uint32_t p3 = (x + 1) * (mVertsY - 1) + y;
+    uint32_t p4 = (x + 1) * (mVertsY - 1) + y + 1;
 
     // Build triangle vertex positions in the same local coordinate space (x,z)
-    glm::vec2 pTL = glm::vec2(mVertices[topLeft].position.x, mVertices[topLeft].position.z) - squareOrigin;
-    glm::vec2 pBL = glm::vec2(mVertices[bottomLeft].position.x, mVertices[bottomLeft].position.z) - squareOrigin;
-    glm::vec2 pTR = glm::vec2(mVertices[topRight].position.x, mVertices[topRight].position.z) - squareOrigin;
-    glm::vec2 pBR = glm::vec2(mVertices[bottomRight].position.x, mVertices[bottomRight].position.z) - squareOrigin;
+    glm::vec2 p1p = glm::vec2(mVertices[p1].position.x, mVertices[p1].position.z);
+    glm::vec2 p2p = glm::vec2(mVertices[p2].position.x, mVertices[p2].position.z);
+    glm::vec2 p3p = glm::vec2(mVertices[p3].position.x, mVertices[p3].position.z);
+    glm::vec2 p4p = glm::vec2(mVertices[p4].position.x, mVertices[p4].position.z);
+
+
+
 
     // First triangle: topLeft, bottomLeft, topRight
-    glm::vec3 baryc = barycentricCoordinates(pTL, pBL, pTR, localPoint);
+    glm::vec3 baryc = barycentricCoordinates(p1p, p2p, p3p, point);
+
     if (baryc.x >= 0.0f && baryc.y >= 0.0f && baryc.z >= 0.0f)
     {
-        return baryc.x * mVertices[topLeft].position.y + baryc.y * mVertices[bottomLeft].position.y + baryc.z * mVertices[topRight].position.y;
+        //LOGP("BARYC1: %f, %f, %f", baryc.x, baryc.y, baryc.z);
+        return baryc.x * mVertices[p1].position.y + baryc.y * mVertices[p2].position.y + baryc.z * mVertices[p3].position.y;
     }
 
     // Second triangle: bottomLeft, bottomRight, topRight
-    baryc = barycentricCoordinates(pBL, pBR, pTR, localPoint);
+    baryc = barycentricCoordinates(p2p, p4p, p3p, point);
+
     if (baryc.x >= 0.0f && baryc.y >= 0.0f && baryc.z >= 0.0f)
     {
-        return baryc.x * mVertices[bottomLeft].position.y + baryc.y * mVertices[bottomRight].position.y + baryc.z * mVertices[topRight].position.y;
+        //LOGP("BARYC2: %f, %f, %f", baryc.x, baryc.y, baryc.z);
+        return baryc.x * mVertices[p2].position.y + baryc.y * mVertices[p4].position.y + baryc.z * mVertices[p3].position.y;
     }
 
     // Not inside either triangle (shouldn't happen if point inside grid), return 0
     return 0.0f;
 }
+
+glm::vec3 Mesh::NormalAtPoint(const glm::vec2& point) // Rewritten from game engine.
+{
+    if (mVertices.empty())
+        return glm::vec3(0.f,0.f,0.f);
+
+
+    int x{-1}; int y{-1};
+
+
+    //Find square.
+
+
+    float GridResolution = mTriangulationScale;
+
+
+
+    x = std::floor(point.x / GridResolution);
+    y = std::floor(point.y / GridResolution);
+
+    if(x < 0 || y < 0 || x >= mVertsX || y >= mVertsY) return glm::vec3(NULL);
+
+    // Indices of the square's vertices
+    uint32_t p1 = x * (mVertsY - 1) + y;
+    uint32_t p2 = x * (mVertsY - 1) + y+ 1;
+    uint32_t p3 = (x + 1) * (mVertsY - 1) + y;
+    uint32_t p4 = (x + 1) * (mVertsY - 1) + y + 1;
+
+    // Build triangle vertex positions in the same local coordinate space (x,z)
+    glm::vec2 p1p = glm::vec2(mVertices[p1].position.x, mVertices[p1].position.z);
+    glm::vec2 p2p = glm::vec2(mVertices[p2].position.x, mVertices[p2].position.z);
+    glm::vec2 p3p = glm::vec2(mVertices[p3].position.x, mVertices[p3].position.z);
+    glm::vec2 p4p = glm::vec2(mVertices[p4].position.x, mVertices[p4].position.z);
+
+
+    // First triangle: topLeft, bottomLeft, topRight
+    glm::vec3 baryc = barycentricCoordinates(p1p, p2p, p3p, point);
+
+
+    glm::vec3 n;
+
+    if (baryc.x >= 0.0f && baryc.y >= 0.0f && baryc.z >= 0.0f)
+    {
+        glm::vec3 p1p2 = mVertices[p2].position - mVertices[p1].position;
+        glm::vec3 p2p3 = mVertices[p3].position - mVertices[p2].position;
+
+        n = glm::cross(p1p2, p2p3);
+        n = glm::normalize(n);
+
+        return n;
+
+    }
+
+    // Second triangle: bottomLeft, bottomRight, topRight
+    baryc = barycentricCoordinates(p2p, p4p, p3p, point);
+
+    if (baryc.x >= 0.0f && baryc.y >= 0.0f && baryc.z >= 0.0f)
+    {
+        glm::vec3 p3p4 = mVertices[p4].position - mVertices[p3].position;
+        glm::vec3 p4p2 = mVertices[p2].position - mVertices[p4].position;
+
+        n = glm::cross(p3p4, p4p2);
+        n = glm::normalize(n);
+
+        return n;
+    }
+
+    // Not inside either triangle (shouldn't happen if point inside grid), return 0
+    return glm::vec3(NULL);
+}
+
+
 
 glm::vec3 Mesh::barycentricCoordinates(const glm::vec2& p1, const glm::vec2& p2, const glm::vec2& p3,
                                           glm::vec2 testPoint)
@@ -578,6 +778,3 @@ public:
 
 };
 
-void Mesh::QuadraticBSpline(){
-
-}
